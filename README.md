@@ -10,7 +10,7 @@ It provides a small public API for evaluating an expression supplied as a string
 - Parenthesized expressions.
 - Standard arithmetic operator precedence.
 - Left-associative binary operators.
-- Checked `i64` arithmetic.
+- Checked `f64` arithmetic.
 - Errors returned through `Result` instead of requiring callers to handle failures with `unwrap()`.
 
 ## Current limitations
@@ -18,9 +18,7 @@ It provides a small public API for evaluating an expression supplied as a string
 The current expression language is intentionally small:
 
 - Numbers are integers represented as `i64`.
-- Floating-point numbers are not supported.
 - Unary operators are not supported. For example, `-5` is not currently a supported standalone expression.
-- Division uses integer arithmetic.
 - Variables, function calls, and other operators are not supported.
 
 See [Syntax](docs/SYNTAX.md) for the supported grammar and [Errors](docs/ERRORS.md) for error-handling guidance.

@@ -4,7 +4,7 @@ This guide explains how to use `arithlib` from another Rust project.
 
 ## Add the dependency
 
-In your application's `Cargo.toml`:
+In your terminal:
 
 ```bash
 cargo add arithlib
@@ -33,11 +33,11 @@ fn main() {
 }
 ```
 
-The expression evaluates to `20`, because multiplication has higher precedence than addition.
+The expression evaluates to `20.0`, because multiplication has higher precedence than addition.
 
 ## Handle errors
 
-`calculate` returns a `Result`. A successful calculation contains the resulting integer. If parsing or evaluation fails, the function returns an error instead.
+`calculate` returns a `Result`. A successful calculation contains the resulting number. If parsing or evaluation fails, the function returns an error instead.
 
 For a simple application, matching on the result is often the clearest approach:
 
@@ -56,7 +56,7 @@ fn main() {
 
 Avoid calling `unwrap()` on expressions that come from user input. Invalid input and arithmetic errors are normal conditions that an application should handle.
 
-For more information, see [Errors](ERRORS.md).
+For more information, see [Errors](crate::docs::Errors).
 
 ## Evaluate user-provided input
 
@@ -69,7 +69,7 @@ The library evaluates the expression. Reading input, displaying prompts, and dec
 The documented entry point is:
 
 ```text
-pub fn calculate(expression: &str) -> Result<i64, arithlib::CalculateError>
+pub fn calculate(expression: &str) -> Result<f64, arithlib::CalculateError>
 ```
 
 `CalculateError` is the error type returned by the public calculation API. The exact error variants should be checked against the version of the crate being used.

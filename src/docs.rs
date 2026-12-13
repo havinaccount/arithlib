@@ -1,9 +1,9 @@
 #![allow(non_snake_case)]
 #[doc = include_str!("../docs/USAGE.md")]
-pub mod usage {}
+pub mod Usage {}
 
 #[doc = include_str!("../docs/SYNTAX.md")]
-pub mod syntax {}
+pub mod Syntax {}
 
 #[doc = include_str!("../docs/ERRORS.md")]
-pub mod errors {}
+pub mod Errors {}

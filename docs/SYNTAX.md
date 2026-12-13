@@ -21,13 +21,13 @@ Parentheses can be used to group expressions and override the normal precedence 
 1 + 2 * 3
 ```
 
-Multiplication is evaluated first, producing `7`.
+Multiplication is evaluated first, producing `7.0`.
 
 ```text
 (1 + 2) * 3
 ```
 
-The parenthesized addition is evaluated first, producing `9`.
+The parenthesized addition is evaluated first, producing `9.0`.
 
 ## Associativity
 
@@ -45,21 +45,29 @@ is grouped as:
 (20 / 5) / 2
 ```
 
-It evaluates to `2`.
+It evaluates to `2.0`.
 
-## Integer arithmetic
+## Number arithmetic
 
-Numbers are represented as signed 64-bit integers (`i64`). The evaluator uses checked arithmetic so that integer overflow is reported as an error rather than silently wrapping.
+Numbers are represented as signed 64-bit floating point numbers (`f64`). The evaluator uses checked arithmetic so that overflow is reported as an error rather than silently wrapping.
 
-Division is integer division. It does not produce a floating-point result.
+Division by zero is an evaluation error and throws `Evaluation(DivisionByZero)`.
 
-Division by zero is an evaluation error.
+### Numeric Precision
+
+All numeric values are evaluated as `f64`.
+
+Integer literals are converted to `f64` during evaluation. Since `f64` cannot
+represent every 64-bit integer exactly, integer literals exceeding the exact
+integer precision limit (2^53) may lose precision.
+
+Floating-point arithmetic may also introduce rounding errors. Results that
+are not finite (infinity or NaN) are rejected as overflow errors.
 
 ## Unsupported syntax
 
 The current implementation does not support:
 
-- Floating-point literals such as `3.14`.
 - Unary operators such as a standalone negative sign.
 - Variables or named constants.
 - Function calls.
@@ -75,10 +83,10 @@ The following expressions use supported syntax:
 
 | Expression    | Result |
 |---------------|-------:|
-| `1 + 2`       |    `3` |
-| `2 + 3 * 4`   |   `14` |
-| `(2 + 3) * 4` |   `20` |
-| `20 / 5 / 2`  |    `2` |
-| `18 - 6 / 2`  |   `15` |
+| `1 + 2`       |  `3.0` |
+| `(2 + 3) * 4` | `20.0` |
+| `20 / 5 / 2`  |  `2.0` |
+| `18 - 6 / 2`  | `15.0` |
+| `2 + 3 * 4`   | `14.0` |
 
-Use `calculate` to evaluate an expression and handle its returned `Result`. See [Usage](USAGE.md).
+Use `calculate` to evaluate an expression and handle its returned `Result`. See [Usage](crate::docs::Usage).

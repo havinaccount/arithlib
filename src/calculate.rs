@@ -1,4 +1,8 @@
-use crate::{EvaluationError, LexerError, ParserError, evaluator::evaluate, parse, tokenize};
+use crate::{
+    evaluator::{EvaluationError, evaluate},
+    parser::{ParserError, parse},
+    token::{LexerError, tokenize},
+};
 
 /// Custom type for calculation errors
 #[derive(Debug)]
@@ -30,12 +34,12 @@ pub enum CalculateError {
 /// use arithlib::calculate;
 ///
 /// # fn main() -> Result<(), arithlib::CalculateError> {
-/// assert!(matches!(calculate("1 + 2 * 3"), Ok(7)));
+/// assert!(matches!(calculate("1 + 2 * 3"), Ok(7.0)));
 /// assert!(calculate("1 / 0").is_err());
 /// # Ok(())
 /// # }
 /// ```
-pub fn calculate(input: &str) -> Result<i64, CalculateError> {
+pub fn calculate(input: &str) -> Result<f64, CalculateError> {
     let tokens = Result::map_err(tokenize(input), CalculateError::Lexer)?;
     let expr = Result::map_err(parse(tokens), CalculateError::Parser)?;
 
@@ -60,5 +64,9 @@ impl std::error::Error for CalculateError {
             CalculateError::Parser(e) => Some(e),
             CalculateError::Evaluation(e) => Some(e),
         }
+    }
+
+    fn cause(&self) -> Option<&dyn std::error::Error> {
+        self.source()
     }
 }

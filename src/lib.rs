@@ -20,11 +20,10 @@
 //!
 //! ## Documentation
 //!
-//! - [Usage](crate::docs::usage): calling `calculate` and handling its result.
-//! - [Syntax](crate::docs::syntax): supported operators, precedence, and limitations.
-//! - [Errors](crate::docs::errors): understanding and handling failures.
+//! - [Usage](crate::docs::Usage): calling `calculate` and handling its result.
+//! - [Syntax](crate::docs::Syntax): supported operators, precedence, and limitations.
+//! - [Errors](crate::docs::Errors): understanding and handling failures.
 //! - [Contributing](https://github.com/havinaccount/arithlib/blob/main/CONTRIBUTING.md): building, testing, and checking changes.
-
 mod calculate;
 #[allow(missing_docs)]
 pub mod docs;

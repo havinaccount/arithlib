@@ -13,7 +13,7 @@ Examples include:
 - Invalid or unsupported expression syntax.
 - Unmatched or misplaced parentheses.
 - Division by zero.
-- Arithmetic overflow during checked integer operations.
+- Arithmetic overflow during checked operations.
 
 The precise error variants and their names are part of the Rust implementation. Check the public definition of `CalculateError` in the version you are using before matching on individual variants.
 
@@ -43,9 +43,9 @@ For example, a command-line calculator can print an error and continue asking fo
 The public API (`calculate`) returns:
 
 ```text
-Result<i64, CalculateError>
+Result<f64, CalculateError>
 ```
 
-The successful value is an `i64`. The error is a `CalculateError`.
+The successful value is an `f64`. The error is a `CalculateError`.
 
 For the current implementation and exact error details, consult the source definition of `CalculateError`.

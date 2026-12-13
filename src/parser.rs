@@ -40,10 +40,13 @@ pub enum BinaryOp {
 /// An expression consisting of two operands and a binary operator.
 ///
 /// The operands are evaluated according to the operator's semantics.
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
     /// An integer literal.
     Number(i64),
+
+    /// A floating point number.
+    FloatingPoint(f64),
 
     /// A binary operation between two expressions.
     Binary {
@@ -111,6 +114,7 @@ impl Parser {
 
         match token {
             Token::Number(value) => Ok(Expr::Number(value)),
+            Token::FloatingPoint(value) => Ok(Expr::FloatingPoint(value)),
             Token::LeftParen => {
                 let expr = Parser::parse_expression(self)?;
 
@@ -233,6 +237,10 @@ mod tests {
         Expr::Number(n)
     }
 
+    fn float(n: f64) -> Expr {
+        Expr::FloatingPoint(n)
+    }
+
     fn binary(left: Expr, operator: BinaryOp, right: Expr) -> Expr {
         Expr::Binary {
             left: Box::new(left),
@@ -241,12 +249,17 @@ mod tests {
         }
     }
 
-    fn test_parse(input: &str) -> Result<Expr, ParserError> {
-        let tokens = match crate::tokenize(input) {
-            Ok(tokens) => tokens,
-            Err(err) => panic!("Lexer rejected parser test input: {err:?}"),
-        };
+    // TOKEN HELPERS
 
+    fn integer(n: i64) -> Token {
+        Token::Number(n)
+    }
+
+    fn floating(n: f64) -> Token {
+        Token::FloatingPoint(n)
+    }
+
+    fn tokens(tokens: Vec<Token>) -> Result<Expr, ParserError> {
         parse(tokens)
     }
 
@@ -254,13 +267,13 @@ mod tests {
 
     #[test]
     fn single_number() {
-        assert_eq!(test_parse("123").unwrap(), number(123));
+        assert_eq!(tokens(vec![integer(123)]).unwrap(), number(123));
     }
 
     #[test]
     fn addition() {
         assert_eq!(
-            test_parse("1 + 2").unwrap(),
+            tokens(vec![integer(1), Token::Plus, integer(2)]).unwrap(),
             binary(number(1), BinaryOp::Add, number(2))
         );
     }
@@ -268,7 +281,7 @@ mod tests {
     #[test]
     fn subtraction() {
         assert_eq!(
-            test_parse("5 - 3").unwrap(),
+            tokens(vec![integer(5), Token::Minus, integer(3)]).unwrap(),
             binary(number(5), BinaryOp::Sub, number(3))
         );
     }
@@ -278,7 +291,14 @@ mod tests {
     #[test]
     fn multiplication_precedence() {
         assert_eq!(
-            test_parse("1 + 2 * 3").unwrap(),
+            tokens(vec![
+                integer(1),
+                Token::Plus,
+                integer(2),
+                Token::Multiply,
+                integer(3),
+            ])
+            .unwrap(),
             binary(
                 number(1),
                 BinaryOp::Add,
@@ -290,7 +310,14 @@ mod tests {
     #[test]
     fn division_precedence() {
         assert_eq!(
-            test_parse("10 - 8 / 2").unwrap(),
+            tokens(vec![
+                integer(10),
+                Token::Minus,
+                integer(8),
+                Token::Divide,
+                integer(2),
+            ])
+            .unwrap(),
             binary(
                 number(10),
                 BinaryOp::Sub,
@@ -302,7 +329,18 @@ mod tests {
     #[test]
     fn complex_precedence() {
         assert_eq!(
-            test_parse("1 + 2 - 3 * 4 / 2").unwrap(),
+            tokens(vec![
+                integer(1),
+                Token::Plus,
+                integer(2),
+                Token::Minus,
+                integer(3),
+                Token::Multiply,
+                integer(4),
+                Token::Divide,
+                integer(2),
+            ])
+            .unwrap(),
             binary(
                 binary(number(1), BinaryOp::Add, number(2)),
                 BinaryOp::Sub,
@@ -320,7 +358,14 @@ mod tests {
     #[test]
     fn addition_is_left_associative() {
         assert_eq!(
-            test_parse("1 + 2 + 3").unwrap(),
+            tokens(vec![
+                integer(1),
+                Token::Plus,
+                integer(2),
+                Token::Plus,
+                integer(3),
+            ])
+            .unwrap(),
             binary(
                 binary(number(1), BinaryOp::Add, number(2)),
                 BinaryOp::Add,
@@ -332,7 +377,14 @@ mod tests {
     #[test]
     fn subtraction_is_left_associative() {
         assert_eq!(
-            test_parse("10 - 5 - 2").unwrap(),
+            tokens(vec![
+                integer(10),
+                Token::Minus,
+                integer(5),
+                Token::Minus,
+                integer(2),
+            ])
+            .unwrap(),
             binary(
                 binary(number(10), BinaryOp::Sub, number(5)),
                 BinaryOp::Sub,
@@ -344,7 +396,14 @@ mod tests {
     #[test]
     fn multiplication_is_left_associative() {
         assert_eq!(
-            test_parse("2 * 3 * 4").unwrap(),
+            tokens(vec![
+                integer(2),
+                Token::Multiply,
+                integer(3),
+                Token::Multiply,
+                integer(4),
+            ])
+            .unwrap(),
             binary(
                 binary(number(2), BinaryOp::Mul, number(3)),
                 BinaryOp::Mul,
@@ -356,7 +415,14 @@ mod tests {
     #[test]
     fn division_is_left_associative() {
         assert_eq!(
-            test_parse("20 / 5 / 2").unwrap(),
+            tokens(vec![
+                integer(20),
+                Token::Divide,
+                integer(5),
+                Token::Divide,
+                integer(2),
+            ])
+            .unwrap(),
             binary(
                 binary(number(20), BinaryOp::Div, number(5)),
                 BinaryOp::Div,
@@ -369,13 +435,25 @@ mod tests {
 
     #[test]
     fn simple_parentheses() {
-        assert_eq!(test_parse("(123)").unwrap(), number(123));
+        assert_eq!(
+            tokens(vec![Token::LeftParen, integer(123), Token::RightParen,]).unwrap(),
+            number(123)
+        );
     }
 
     #[test]
     fn parentheses_override_precedence() {
         assert_eq!(
-            test_parse("(1 + 2) * 3").unwrap(),
+            tokens(vec![
+                Token::LeftParen,
+                integer(1),
+                Token::Plus,
+                integer(2),
+                Token::RightParen,
+                Token::Multiply,
+                integer(3),
+            ])
+            .unwrap(),
             binary(
                 binary(number(1), BinaryOp::Add, number(2)),
                 BinaryOp::Mul,
@@ -387,7 +465,22 @@ mod tests {
     #[test]
     fn nested_parentheses() {
         assert_eq!(
-            test_parse("((1 + 2) * (3 + 4))").unwrap(),
+            tokens(vec![
+                Token::LeftParen,
+                Token::LeftParen,
+                integer(1),
+                Token::Plus,
+                integer(2),
+                Token::RightParen,
+                Token::Multiply,
+                Token::LeftParen,
+                integer(3),
+                Token::Plus,
+                integer(4),
+                Token::RightParen,
+                Token::RightParen,
+            ])
+            .unwrap(),
             binary(
                 binary(number(1), BinaryOp::Add, number(2)),
                 BinaryOp::Mul,
@@ -400,67 +493,155 @@ mod tests {
 
     #[test]
     fn empty_input() {
-        assert!(matches!(test_parse(""), Err(ParserError::UnexpectedEnd)));
+        assert!(matches!(tokens(vec![]), Err(ParserError::UnexpectedEnd)));
     }
 
     #[test]
     fn trailing_operator() {
-        let result = parse(vec![Token::Number(1), Token::Plus]); //"1 +"
-
-        assert!(matches!(result, Err(ParserError::UnexpectedEnd)));
+        assert!(matches!(
+            tokens(vec![integer(1), Token::Plus]),
+            Err(ParserError::UnexpectedEnd)
+        ));
     }
 
     #[test]
     fn missing_closing_parenthesis() {
-        let result = parse(vec![
-            Token::LeftParen,
-            Token::Number(1),
-            Token::Plus,
-            Token::Number(2),
-        ]);
-
         assert!(matches!(
-            result,
+            tokens(vec![Token::LeftParen, integer(1), Token::Plus, integer(2),]),
             Err(ParserError::MissingClosingParenthesis)
         ));
     }
 
     #[test]
     fn unexpected_closing_parenthesis() {
-        let result = parse(vec![
-            Token::Number(1),
-            Token::Plus,
-            Token::Number(2),
-            Token::RightParen,
-        ]); // 1 + 2)
-
-        assert!(matches!(result, Err(ParserError::UnexpectedToken(_))));
+        assert!(matches!(
+            tokens(vec![integer(1), Token::Plus, integer(2), Token::RightParen,]),
+            Err(ParserError::UnexpectedToken(_))
+        ));
     }
 
     #[test]
     fn empty_parentheses() {
-        let tokens = vec![Token::LeftParen, Token::RightParen];
-
-        let result = parse(tokens);
-
         assert!(matches!(
-            result,
+            tokens(vec![Token::LeftParen, Token::RightParen]),
             Err(ParserError::UnexpectedToken(Token::RightParen))
         ));
     }
 
     #[test]
     fn unconsumed_tokens() {
-        let tokens = vec![
-            Token::Number(1),
-            Token::Plus,
-            Token::Number(2),
-            Token::Number(3),
-        ];
-
         assert!(matches!(
-            parse(tokens),
+            tokens(vec![integer(1), Token::Plus, integer(2), integer(3),]),
             Err(ParserError::UnexpectedToken(_))
         ));
+    }
+
+    // FLOATING POINT NUMBERS
+
+    #[test]
+    fn floating_point_literals() {
+        assert_eq!(tokens(vec![floating(1.5)]).unwrap(), float(1.5));
+        assert_eq!(tokens(vec![floating(0.5)]).unwrap(), float(0.5));
+        assert_eq!(tokens(vec![floating(12.0)]).unwrap(), float(12.0));
+    }
+
+    #[test]
+    fn mixed_numeric_expressions() {
+        assert_eq!(
+            tokens(vec![integer(1), Token::Plus, floating(2.5)]).unwrap(),
+            binary(number(1), BinaryOp::Add, float(2.5))
+        );
+
+        assert!(tokens(vec![integer(2), Token::Multiply, floating(3.5),]).is_ok());
+
+        assert!(tokens(vec![floating(5.5), Token::Divide, integer(2),]).is_ok());
+    }
+
+    #[test]
+    fn floating_point_precedence() {
+        assert!(
+            tokens(vec![
+                floating(1.5),
+                Token::Plus,
+                integer(2),
+                Token::Multiply,
+                integer(3),
+            ])
+            .is_ok()
+        );
+
+        assert!(
+            tokens(vec![
+                integer(2),
+                Token::Multiply,
+                floating(3.5),
+                Token::Plus,
+                integer(1),
+            ])
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn floating_point_parentheses() {
+        assert!(
+            tokens(vec![
+                Token::LeftParen,
+                floating(1.5),
+                Token::Plus,
+                floating(2.5),
+                Token::RightParen,
+            ])
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn floating_point_left_associativity() {
+        assert!(
+            tokens(vec![
+                floating(1.5),
+                Token::Minus,
+                floating(2.5),
+                Token::Minus,
+                floating(3.5),
+            ])
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn invalid_expressions() {
+        let invalid = [
+            vec![],
+            vec![Token::Multiply, integer(2)],
+            vec![integer(1), integer(2)],
+            vec![Token::LeftParen, Token::RightParen],
+            vec![integer(1), Token::Plus],
+        ];
+
+        for input in invalid {
+            assert!(tokens(input).is_err());
+        }
+    }
+
+    #[test]
+    fn complex_expressions() {
+        assert!(
+            tokens(vec![
+                floating(1.0),
+                Token::Plus,
+                Token::LeftParen,
+                floating(2.0),
+                Token::Multiply,
+                Token::LeftParen,
+                floating(3.0),
+                Token::Plus,
+                floating(4.0),
+                Token::RightParen,
+                Token::RightParen,
+            ])
+            .is_ok()
+        );
     }
 }
