@@ -1,5 +1,5 @@
 use crate::{
-    evaluator::{EvaluationError, evaluate},
+    evaluator::{EvaluationError, Value, evaluate},
     parser::{ParserError, parse},
     token::{LexerError, tokenize},
 };
@@ -15,35 +15,37 @@ pub enum CalculateError {
     Evaluation(EvaluationError),
 }
 
-/// Evaluates an arithmetic expression and returns its integer result.
+/// Evaluates an arithmetic expression and returns its result as a [`Value`].
+///
+/// The returned value is either [`Value::Integer`] or [`Value::Float`], depending on the expression and the operations performed.
 ///
 /// # Errors
 ///
 /// Returns a [`CalculateError`] wrapping whichever stage failed:
 ///
-/// - [`CalculateError::Lexer`] — the input contained a character that
-///   isn't part of a valid token.
-/// - [`CalculateError::Parser`] — the tokens didn't form a valid expression
-///   (e.g. a trailing operator or an unclosed parenthesis).
-/// - [`CalculateError::Evaluation`] — the expression was syntactically valid
-///   but failed at evaluation (overflow or division by zero).
+/// - [`CalculateError::Lexer`] if the input contains an invalid character.
+/// - [`CalculateError::Parser`] if the tokens don't form a valid expression, such as a trailing operator or an unmatched parenthesis.
+/// - [`CalculateError::Evaluation`] if the expression is syntactically valid but fails during evaluation, such as through arithmetic overflow or division by zero.
 ///
 /// # Examples
 ///
-/// ```
-/// use arithlib::calculate;
+/// ```rust
+/// use arithlib::{calculate, Value};
 ///
 /// # fn main() -> Result<(), arithlib::CalculateError> {
-/// assert!(matches!(calculate("1 + 2 * 3"), Ok(7.0)));
-/// assert!(calculate("1 / 0").is_err());
+/// assert_eq!(calculate("1 + 2 * 3")?, Value::Integer(7));
+/// assert_eq!(calculate("1 / 2")?, Value::Float(0.5));
 /// # Ok(())
 /// # }
 /// ```
-pub fn calculate(input: &str) -> Result<f64, CalculateError> {
+pub fn calculate(input: &str) -> Result<Value, CalculateError> {
     let tokens = Result::map_err(tokenize(input), CalculateError::Lexer)?;
     let expr = Result::map_err(parse(tokens), CalculateError::Parser)?;
 
-    Result::map_err(evaluate(&expr), CalculateError::Evaluation)
+    match evaluate(&expr) {
+        Ok(num) => Ok(num),
+        Err(err) => Err(CalculateError::Evaluation(err)),
+    }
 }
 
 // calculate.rs
@@ -64,9 +66,5 @@ impl std::error::Error for CalculateError {
             CalculateError::Parser(e) => Some(e),
             CalculateError::Evaluation(e) => Some(e),
         }
-    }
-
-    fn cause(&self) -> Option<&dyn std::error::Error> {
-        self.source()
     }
 }

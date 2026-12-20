@@ -13,6 +13,7 @@ use crate::token::Token;
 ///
 /// ```
 /// use arithlib::BinaryOp;
+///
 /// # fn main() {
 /// let op = BinaryOp::Add;
 /// assert_eq!(op, BinaryOp::Add);
@@ -37,6 +38,13 @@ pub enum BinaryOp {
     /// rather than panicking.
     Div,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnaryOp {
+    Plus,
+    Negate,
+}
+
 /// An expression consisting of two operands and a binary operator.
 ///
 /// The operands are evaluated according to the operator's semantics.
@@ -59,6 +67,14 @@ pub enum Expr {
         /// The right-hand operand.
         right: Box<Expr>,
     },
+
+    /// A unary operation before an operand
+    Unary {
+        /// The operator
+        operator: UnaryOp,
+        /// The operand
+        operand: Box<Expr>, // pretty self-explanatory descriptions
+    },
 }
 
 /// Errors that can occur while parsing an expression.
@@ -73,6 +89,8 @@ pub enum ParserError {
     /// An unexpected token was encountered during parsing.
     UnexpectedToken(Token),
 }
+
+// `pub(crate)` since it's only used in this file and calculate
 pub(crate) struct Parser {
     tokens: Vec<Token>,
     position: usize,
@@ -98,32 +116,58 @@ impl Parser {
         }
     }
     fn peek(&self) -> Option<&Token> {
-        self.tokens.get(self.position)
+        self.tokens.get(self.position) // Get the token at current position 
     }
     fn advance(&mut self) -> Option<Token> {
-        let expr = Parser::peek(self)?;
-        let cloned_token: Token = Clone::clone(expr);
+        let expr = Parser::peek(self)?; // Get a view over the token at current position
+        let cloned_token: Token = Clone::clone(expr); // Clone the token
 
-        self.position += 1;
+        // Mozilla please add the `++self.position` syntax
+        self.position += 1; // Increment the position by one
 
         Some(cloned_token)
     }
 
     fn parse_factor(&mut self) -> Result<Expr, ParserError> {
-        let token = Option::ok_or(Parser::advance(self), ParserError::UnexpectedEnd)?;
+        // Consume the operator and turn it into an error if not valid
+        let token = self.advance().ok_or(ParserError::UnexpectedEnd)?;
 
         match token {
             Token::Number(value) => Ok(Expr::Number(value)),
             Token::FloatingPoint(value) => Ok(Expr::FloatingPoint(value)),
             Token::LeftParen => {
-                let expr = Parser::parse_expression(self)?;
+                let expr = self.parse_expression()?;
 
-                match Parser::advance(self) {
+                match self.advance() {
                     Some(Token::RightParen) => Ok(expr),
                     _ => Err(ParserError::MissingClosingParenthesis),
                 }
             }
             other => Err(ParserError::UnexpectedToken(other)),
+        }
+    }
+
+    fn parse_unary(&mut self) -> Result<Expr, ParserError> {
+        match self.peek() {
+            Some(Token::Plus) => {
+                self.advance(); // Consume the operator
+                let operand = self.parse_unary()?; // Parse it recursively
+                Ok(Expr::Unary {
+                    operator: UnaryOp::Plus,
+                    operand: Box::new(operand), // i love heap allocations and FUCKING HATE THEM AT THE SAME TIME
+                })
+            }
+
+            Some(Token::Minus) => {
+                self.advance();
+                let operand = self.parse_unary()?;
+                Ok(Expr::Unary {
+                    operator: UnaryOp::Negate,
+                    operand: Box::new(operand),
+                })
+            }
+
+            _ => self.parse_factor(),
         }
     }
 
@@ -144,7 +188,7 @@ impl Parser {
     }
 
     fn parse_term(&mut self) -> Result<Expr, ParserError> {
-        let mut left = self.parse_factor()?;
+        let mut left = self.parse_unary()?;
 
         while let Some(op) = self.peek().and_then(BinaryOp::from_token) {
             // only Mul/Div belong at the term level
@@ -152,7 +196,7 @@ impl Parser {
                 break;
             }
             self.advance();
-            let right = self.parse_factor()?;
+            let right = self.parse_unary()?;
             left = Expr::Binary {
                 left: Box::new(left),
                 operator: op,
@@ -203,9 +247,9 @@ impl Parser {
 /// ```
 pub fn parse(tokens: Vec<Token>) -> Result<Expr, ParserError> {
     let mut parser = Parser::new(tokens);
-    let expr = Parser::parse_expression(&mut parser)?;
+    let expr = parser.parse_expression()?;
 
-    if parser.position != Vec::len(&parser.tokens) {
+    if parser.position != parser.tokens.len() {
         let peeked = match parser.peek() {
             Some(tok) => tok.clone(),
             None => return Err(ParserError::UnexpectedEnd),
@@ -261,6 +305,13 @@ mod tests {
 
     fn tokens(tokens: Vec<Token>) -> Result<Expr, ParserError> {
         parse(tokens)
+    }
+
+    fn unary(operator: UnaryOp, operand: Expr) -> Expr {
+        Expr::Unary {
+            operator,
+            operand: Box::new(operand),
+        }
     }
 
     // BASIC EXPRESSIONS
@@ -643,5 +694,86 @@ mod tests {
             ])
             .is_ok()
         );
+    }
+
+    // UNARY OPERATORS
+
+    #[test]
+    fn unary_plus() {
+        assert_eq!(
+            tokens(vec![Token::Plus, integer(5)]).unwrap(),
+            unary(UnaryOp::Plus, number(5))
+        );
+    }
+
+    #[test]
+    fn unary_minus() {
+        assert_eq!(
+            tokens(vec![Token::Minus, integer(5)]).unwrap(),
+            unary(UnaryOp::Negate, number(5))
+        );
+    }
+
+    #[test]
+    fn double_negation() {
+        assert_eq!(
+            tokens(vec![Token::Minus, Token::Minus, integer(5)]).unwrap(),
+            unary(UnaryOp::Negate, unary(UnaryOp::Negate, number(5)))
+        );
+    }
+
+    #[test]
+    fn mixed_unary_operators() {
+        assert_eq!(
+            tokens(vec![Token::Minus, Token::Plus, integer(5)]).unwrap(),
+            unary(UnaryOp::Negate, unary(UnaryOp::Plus, number(5)))
+        );
+    }
+
+    #[test]
+    fn unary_precedence() {
+        assert_eq!(
+            tokens(vec![Token::Minus, integer(2), Token::Multiply, integer(3),]).unwrap(),
+            binary(unary(UnaryOp::Negate, number(2)), BinaryOp::Mul, number(3))
+        );
+    }
+
+    #[test]
+    fn unary_parentheses() {
+        assert_eq!(
+            tokens(vec![
+                Token::Minus,
+                Token::LeftParen,
+                integer(2),
+                Token::Plus,
+                integer(3),
+                Token::RightParen,
+            ])
+            .unwrap(),
+            unary(UnaryOp::Negate, binary(number(2), BinaryOp::Add, number(3)))
+        );
+    }
+
+    #[test]
+    fn unary_float() {
+        assert_eq!(
+            tokens(vec![Token::Minus, floating(2.5)]).unwrap(),
+            unary(UnaryOp::Negate, float(2.5))
+        );
+    }
+
+    #[test]
+    fn invalid_unary_expressions() {
+        let invalid = [
+            vec![Token::Plus],
+            vec![Token::Minus],
+            vec![Token::Multiply, integer(5)],
+            vec![Token::Divide, integer(5)],
+            vec![Token::Minus, Token::Multiply, integer(5)],
+        ];
+
+        for input in invalid {
+            assert!(tokens(input).is_err());
+        }
     }
 }

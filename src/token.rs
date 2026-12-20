@@ -1,7 +1,5 @@
 // token.rs
 
-use crate::LexerError::UnexpectedEndOfInput;
-
 /// Custom data type for tokenization
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
@@ -24,15 +22,16 @@ pub enum Token {
 }
 
 struct Lexer<'a> {
-    input_ref: &'a str,
-    chars: std::iter::Peekable<std::str::Chars<'a>>,
-    tokens: Vec<Token>,
-    number: String,
-    open_parentheses: usize,
-    is_float: bool,
+    input_ref: &'a str, // The reference to the original input with a custom lifetime
+    chars: std::iter::Peekable<std::str::Chars<'a>>, // A view over the input
+    tokens: Vec<Token>, // Storage for saving tokens
+    number: String,     // The current number
+    open_parentheses: usize, // Counter for open parenthesis
+    is_float: bool,     // a flag for handling floating point bitches
 }
 
 impl<'a> Lexer<'a> {
+    // Construct a new struct of [`Lexer`] for parsing
     fn new(input: &'a str) -> Self {
         Self {
             input_ref: input,
@@ -45,10 +44,11 @@ impl<'a> Lexer<'a> {
     }
 
     fn tokenize(mut self) -> Result<Vec<Token>, LexerError> {
+        // I'm gonna consume since it only gets used one time and it's a internal struct
         while let Some(&c) = self.chars.peek() {
             match c {
                 '+' | '-' | '*' | '/' => self.handle_operator(c)?,
-                '(' => self.handle_left_parenthesis()?,
+                '(' => self.handle_left_parenthesis()?, // struct has a counter btw
                 ')' => self.handle_right_parenthesis()?,
                 '.' => self.handle_decimal_point()?,
                 _ => self.handle_other(c)?,
@@ -62,32 +62,62 @@ impl<'a> Lexer<'a> {
         self.push_number()?;
 
         if is_operator(self.tokens.last()) {
+            // if the end char is an operator, ask the caller "wtf is this"
             return Err(LexerError::UnexpectedEndOfInput);
         }
 
         Ok(self.tokens)
     }
 
+    /// A wrapper for pushing the number into the `Token` storage
     fn push_number(&mut self) -> Result<(), LexerError> {
-        push_number(&mut self.number, &mut self.tokens, &mut self.is_float)
+        if !self.number.is_empty() {
+            if is_operand(self.tokens.last()) {
+                return Err(LexerError::MissingOperator);
+            }
+
+            if self.is_float {
+                let parsed = self
+                    .number
+                    .parse::<f64>()
+                    .map_err(|_| LexerError::InvalidNumber)?;
+
+                self.tokens.push(Token::FloatingPoint(parsed));
+            } else {
+                let parsed = self
+                    .number
+                    .parse::<i64>()
+                    .map_err(|_| LexerError::InvalidNumber)?;
+
+                self.tokens.push(Token::Number(parsed));
+            }
+
+            self.number.clear();
+            self.is_float = false;
+        }
+
+        Ok(())
     }
 
     fn handle_operator(&mut self, c: char) -> Result<(), LexerError> {
         self.push_number()?;
 
-        if is_operator(self.tokens.last()) {
+        /*
+        if let Some(last_tok) = self.tokens.last()
+            && matches!(last_tok, Token::Multiply | Token::Divide)
+        {
             return Err(LexerError::DuplicateOperator);
         }
-
-        if self.tokens.is_empty() && matches!(c, '+' | '*' | '/') {
-            return Err(LexerError::UnexpectedOperator);
-        }
+        */
 
         self.tokens.push(match c {
             '+' => Token::Plus,
             '-' => Token::Minus,
             '*' => Token::Multiply,
             '/' => Token::Divide,
+            // SAFETY: The match operation in [`Lexer::tokenize`]
+            // guarantees that this block of code is executed when
+            // ['+', '-', '*', '/'] has appeared
             _ => unreachable!(),
         });
 
@@ -108,8 +138,8 @@ impl<'a> Lexer<'a> {
             return Err(LexerError::MissingOperator);
         }
 
-        self.open_parentheses += 1;
-        self.tokens.push(Token::LeftParen);
+        self.open_parentheses += 1; // Increment the counter (can you please just give me the `++self.open_parenthesis;` syntax)
+        self.tokens.push(Token::LeftParen); // Add the left parenthesis to the list
         self.chars.next();
 
         Ok(())
@@ -140,9 +170,10 @@ impl<'a> Lexer<'a> {
         let c = '.';
 
         if self.input_ref == "." {
-            return Err(UnexpectedEndOfInput);
+            return Err(LexerError::UnexpectedEndOfInput);
         }
 
+        // HACKYHACK MF = do five million conditions that i know would've been easier
         if self.number.ends_with(c) {
             if self.is_float {
                 return Err(LexerError::InvalidCharacter(c));
@@ -167,6 +198,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn handle_other(&mut self, c: char) -> Result<(), LexerError> {
+        // Using ASCII comparing since numbers are all available in ASCII
         if c.is_ascii_digit() {
             if matches!(self.tokens.last(), Some(Token::RightParen)) {
                 return Err(LexerError::MissingOperator);
@@ -263,40 +295,7 @@ pub enum LexerError {
 /// # }
 /// ```
 pub fn tokenize(input: &str) -> Result<Vec<Token>, LexerError> {
-    // TODO: Implement unary operators for numbers
     Lexer::new(input).tokenize()
-}
-
-/// A wrapper for pushing the number into the `Token` storage
-fn push_number(
-    string: &mut String,
-    vec: &mut Vec<Token>,
-    is_float: &mut bool,
-) -> Result<(), LexerError> {
-    if !string.is_empty() {
-        if is_operand(vec.last()) {
-            return Err(LexerError::MissingOperator);
-        }
-
-        if *is_float {
-            let parsed = string
-                .parse::<f64>()
-                .map_err(|_| LexerError::InvalidNumber)?;
-
-            vec.push(Token::FloatingPoint(parsed));
-        } else {
-            let parsed = string
-                .parse::<i64>()
-                .map_err(|_| LexerError::InvalidNumber)?;
-
-            vec.push(Token::Number(parsed));
-        }
-
-        string.clear();
-        *is_float = false;
-    }
-
-    Ok(())
 }
 
 fn is_operator(token: Option<&Token>) -> bool {
@@ -310,6 +309,7 @@ fn is_operand(token: Option<&Token>) -> bool {
     matches!(token, Some(Token::Number(_) | Token::RightParen))
 }
 
+// Now you can use Err(/* for example */ LexerError::UnexpectedOperator).as_string() and don't kill me!
 impl std::fmt::Display for LexerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -326,6 +326,7 @@ impl std::fmt::Display for LexerError {
     }
 }
 
+// This is a error type, so we should implement [`std::error::Error`] for it
 impl std::error::Error for LexerError {}
 
 #[cfg(test)]
@@ -508,12 +509,15 @@ mod tests {
         rejects("(1)2");
     }
 
+    // commented out since the tokenizer shouldn't decide whether this is valid
+    /*
     #[test]
     fn operators_with_whitespace() {
-        rejects("1 + + 2");
+        // rejects("1 + + 2");
         rejects("1 * / 2");
         rejects("1 -  * 2");
     }
+    */
 
     // ==========================================
     // 5. INTEGER BOUNDARIES
@@ -561,12 +565,55 @@ mod tests {
 
     #[test]
     fn duplicate_operators() {
-        rejects("1++2");
-        rejects("1--2");
-        rejects("1**2");
-        rejects("1//2");
-        rejects("1+*2");
-        rejects("1/-2");
+        assert_eq!(
+            tokens("1++2"),
+            vec![Token::Number(1), Token::Plus, Token::Plus, Token::Number(2)]
+        );
+        assert_eq!(
+            tokens("1--2"),
+            vec![
+                Token::Number(1),
+                Token::Minus,
+                Token::Minus,
+                Token::Number(2)
+            ]
+        );
+        assert_eq!(
+            tokens("1**2"),
+            vec![
+                Token::Number(1),
+                Token::Multiply,
+                Token::Multiply,
+                Token::Number(2)
+            ]
+        );
+        assert_eq!(
+            tokens("1//2"),
+            vec![
+                Token::Number(1),
+                Token::Divide,
+                Token::Divide,
+                Token::Number(2)
+            ]
+        );
+        assert_eq!(
+            tokens("1+*2"),
+            vec![
+                Token::Number(1),
+                Token::Plus,
+                Token::Multiply,
+                Token::Number(2)
+            ]
+        );
+        assert_eq!(
+            tokens("1/-2"),
+            vec![
+                Token::Number(1),
+                Token::Divide,
+                Token::Minus,
+                Token::Number(2)
+            ]
+        );
     }
 
     // ==========================================
@@ -607,12 +654,14 @@ mod tests {
         rejects("789/");
     }
 
+    // commented out since tokenizer shouldn't decide for the operation being valid
+    /*
     #[test]
     fn leading_operator() {
-        rejects("+1");
         rejects("*2");
         rejects("/3");
     }
+    */
 
     #[test]
     fn operator_before_closing_parenthesis() {

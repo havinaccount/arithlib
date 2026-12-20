@@ -21,13 +21,27 @@ Parentheses can be used to group expressions and override the normal precedence 
 1 + 2 * 3
 ```
 
-Multiplication is evaluated first, producing `7.0`.
+Multiplication is evaluated first, producing `7`.
 
 ```text
 (1 + 2) * 3
 ```
 
-The parenthesized addition is evaluated first, producing `9.0`.
+The parenthesized addition is evaluated first, producing `9`.
+
+## Unary operators
+
+The language supports unary plus and unary minus.
+
+| Operator | Operation      |
+|----------|----------------|
+| `+`      | Unary plus     |
+| `-`      | Unary negation |
+
+Unary plus preserves the operand's value and type.
+
+Unary negation preserves the numeric type, provided the operation does
+not overflow.
 
 ## Associativity
 
@@ -49,9 +63,25 @@ It evaluates to `2.0`.
 
 ## Number arithmetic
 
-Numbers are represented as signed 64-bit floating point numbers (`f64`). The evaluator uses checked arithmetic so that overflow is reported as an error rather than silently wrapping.
+`arithlib` supports two numeric types:
 
-Division by zero is an evaluation error and throws `Evaluation(DivisionByZero)`.
+- Integers, represented by signed 64-bit integers (`i64`).
+- Floating-point numbers, represented by 64-bit floating-point values (`f64`).
+
+Integer-only addition, subtraction, and multiplication preserve integer
+results. These operations use checked arithmetic and report overflow
+instead of silently wrapping.
+
+Division always produces a floating-point result, including exact divisions.
+
+Mixed integer and floating-point operations produce floating-point results.
+Converting an integer to `f64` can lose precision for values outside the
+exact integer range of `f64` (approximately -2^53 to 2^53).
+
+Floating-point arithmetic can introduce rounding errors. Non-finite results
+(infinity and NaN) are rejected as overflow errors.
+
+Division by zero is reported as an evaluation error.
 
 ### Numeric Precision
 
@@ -68,7 +98,6 @@ are not finite (infinity or NaN) are rejected as overflow errors.
 
 The current implementation does not support:
 
-- Unary operators such as a standalone negative sign.
 - Variables or named constants.
 - Function calls.
 - Exponentiation.
@@ -83,10 +112,11 @@ The following expressions use supported syntax:
 
 | Expression    | Result |
 |---------------|-------:|
-| `1 + 2`       |  `3.0` |
-| `(2 + 3) * 4` | `20.0` |
+| `1 + 2`       |    `3` |
+| `(2 + 3) * 4` |   `20` |
 | `20 / 5 / 2`  |  `2.0` |
 | `18 - 6 / 2`  | `15.0` |
-| `2 + 3 * 4`   | `14.0` |
+| `2 + 3 * 4`   |   `14` |
+| `-5 + 2`      |   `-3` |
 
 Use `calculate` to evaluate an expression and handle its returned `Result`. See [Usage](crate::docs::Usage).

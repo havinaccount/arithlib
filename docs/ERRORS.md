@@ -43,7 +43,7 @@ For example, a command-line calculator can print an error and continue asking fo
 The public API (`calculate`) returns:
 
 ```text
-Result<f64, CalculateError>
+Result<Value, CalculateError>
 ```
 
 The successful value is an `f64`. The error is a `CalculateError`.

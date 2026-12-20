@@ -54,7 +54,7 @@ fn main() {
 }
 ```
 
-Avoid calling `unwrap()` on expressions that come from user input. Invalid input and arithmetic errors are normal conditions that an application should handle.
+Avoid calling `Result::unwrap()` on expressions that come from user input. Invalid input and arithmetic errors are normal conditions that an application should handle.
 
 For more information, see [Errors](crate::docs::Errors).
 
@@ -66,10 +66,12 @@ The library evaluates the expression. Reading input, displaying prompts, and dec
 
 ## Public API
 
-The documented entry point is:
+The main calculation entry point is:
+
+<!-- Avoid changing signatures to `'```rust'` since it would make cargo flag it -->
 
 ```text
-pub fn calculate(expression: &str) -> Result<f64, arithlib::CalculateError>
+pub fn calculate(expression: &str) -> Result<Value, CalculateError>
 ```
 
 `CalculateError` is the error type returned by the public calculation API. The exact error variants should be checked against the version of the crate being used.

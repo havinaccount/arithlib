@@ -32,6 +32,6 @@ mod parser;
 mod token;
 
 pub use calculate::{CalculateError, calculate};
-pub use evaluator::{EvaluationError, evaluate};
+pub use evaluator::{EvaluationError, Value, evaluate};
 pub use parser::{BinaryOp, Expr, ParserError, parse};
 pub use token::{LexerError, Token, tokenize};
