@@ -77,6 +77,10 @@ Check formatting:
 cargo fmt --check
 ```
 
+## About coding
+
+Most of the code is written by me with some AI helps and fixes, Test cases are written by AI and reviewed by me, All the other parts is by me.
+
 ## License
 
 This project is distributed under the MIT license. See the repository's `LICENSE` file for the full license text.
