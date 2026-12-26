@@ -110,6 +110,7 @@ fn validate_result(value: f64) -> Result<f64, EvaluationError> {
     Ok(value)
 }
 
+#[allow(clippy::cast_precision_loss)] // Division and Remainder is turned into the real version, so precision loss would likely happen
 fn evaluate_binary(operator: BinaryOp, lhs: Value, rhs: Value) -> Result<Value, EvaluationError> {
     // Code duplication in a good way :>
     // [`Option::map`] => turns this shit [`i64`] or [`f64`] into [`Value::Integer(i64)`] or [`Value::Float(f64)`]
@@ -134,6 +135,26 @@ fn evaluate_binary(operator: BinaryOp, lhs: Value, rhs: Value) -> Result<Value, 
 
                 validate_result(a as f64 / b as f64).map(Value::Float)
             }
+            BinaryOp::Exp => {
+                if b >= 0 {
+                    let exponent = u32::try_from(b).map_err(|_| EvaluationError::Overflow)?;
+
+                    a.checked_pow(exponent)
+                        .map(Value::Integer)
+                        .ok_or(EvaluationError::Overflow)
+                } else {
+                    validate_result((a as f64).powf(b as f64)).map(Value::Float)
+                }
+            }
+            BinaryOp::Mod => {
+                if b == 0 {
+                    return Err(EvaluationError::DivisionByZero);
+                }
+
+                a.checked_rem(b)
+                    .map(Value::Integer)
+                    .ok_or(EvaluationError::Overflow)
+            }
         },
         (Value::Float(a), Value::Float(b)) => match operator {
             BinaryOp::Add => validate_result(a + b).map(Value::Float),
@@ -145,6 +166,14 @@ fn evaluate_binary(operator: BinaryOp, lhs: Value, rhs: Value) -> Result<Value, 
                 }
 
                 validate_result(a / b).map(Value::Float)
+            }
+            BinaryOp::Exp => validate_result(a.powf(b)).map(Value::Float),
+            BinaryOp::Mod => {
+                if b == 0.0 {
+                    return Err(EvaluationError::DivisionByZero);
+                }
+
+                validate_result(a % b).map(Value::Float)
             }
         },
 
@@ -161,6 +190,14 @@ fn evaluate_binary(operator: BinaryOp, lhs: Value, rhs: Value) -> Result<Value, 
 
                     validate_result(a / b).map(Value::Float)
                 }
+                BinaryOp::Exp => validate_result(a.powf(b)).map(Value::Float),
+                BinaryOp::Mod => {
+                    if b == 0.0 {
+                        return Err(EvaluationError::DivisionByZero);
+                    }
+
+                    validate_result(a % b).map(Value::Float)
+                }
             }
         }
 
@@ -176,6 +213,14 @@ fn evaluate_binary(operator: BinaryOp, lhs: Value, rhs: Value) -> Result<Value, 
                     }
 
                     validate_result(a / b).map(Value::Float)
+                }
+                BinaryOp::Exp => validate_result(a.powf(b)).map(Value::Float),
+                BinaryOp::Mod => {
+                    if b == 0.0 {
+                        return Err(EvaluationError::DivisionByZero);
+                    }
+
+                    validate_result(a % b).map(Value::Float)
                 }
             }
         }
@@ -416,6 +461,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::cast_precision_loss)]
     fn minimum_integer_divided_by_negative_one() {
         let expr = binary(number(i64::MIN), BinaryOp::Div, number(-1));
         assert_eq!(evaluate(&expr).unwrap(), Value::Float(-(i64::MIN as f64)));

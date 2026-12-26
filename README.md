@@ -7,19 +7,20 @@ It provides a small public API for evaluating an expression supplied as a string
 ## Features
 
 - Addition, subtraction, multiplication, and division.
+- Remainder (`%`) and exponentiation (`^`).
+- Integer (`i64`) and floating-point (`f64`) arithmetic.
+- Unary plus and unary minus.
 - Parenthesized expressions.
 - Standard arithmetic operator precedence.
-- Left-associative binary operators.
-- Checked `f64` arithmetic.
-- Errors returned through `Result` instead of requiring callers to handle failures with `unwrap()`.
+- Left-associative arithmetic operators and right-associative exponentiation.
+- Checked integer arithmetic with overflow detection.
+- Floating-point arithmetic with non-finite result detection.
+- Support for negative exponents.
+- Explicit error handling through `Result` instead of requiring callers to use `unwrap()`.
 
 ## Current limitations
 
-The current expression language is intentionally small:
-
-- Numbers are integers represented as `i64`.
-- Unary operators are not supported. For example, `-5` is not currently a supported standalone expression.
-- Variables, function calls, and other operators are not supported.
+Variables, function calls, and other operators are not supported.
 
 See [Syntax](docs/SYNTAX.md) for the supported grammar and [Errors](docs/ERRORS.md) for error-handling guidance.
 

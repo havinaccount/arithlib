@@ -33,7 +33,7 @@ fn main() {
 }
 ```
 
-The expression evaluates to `20.0`, because multiplication has higher precedence than addition.
+The expression evaluates to `20`, because multiplication has higher precedence than addition.
 
 ## Handle errors
 

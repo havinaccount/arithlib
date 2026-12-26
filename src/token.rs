@@ -15,6 +15,10 @@ pub enum Token {
     Multiply,
     /// Type for division operator: `/`
     Divide,
+    /// Type for Modulo operator: `%`
+    Modulo,
+    /// Type for exponentiation operator: `^`
+    Exponent,
     /// Type for resembling left parenthesis
     LeftParen,
     /// Type for resembling right parenthesis
@@ -31,7 +35,7 @@ struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    // Construct a new struct of [`Lexer`] for parsing
+    /// Construct a new struct of [`Lexer`] for parsing
     fn new(input: &'a str) -> Self {
         Self {
             input_ref: input,
@@ -47,7 +51,7 @@ impl<'a> Lexer<'a> {
         // I'm gonna consume since it only gets used one time and it's a internal struct
         while let Some(&c) = self.chars.peek() {
             match c {
-                '+' | '-' | '*' | '/' => self.handle_operator(c)?,
+                '+' | '-' | '*' | '/' | '%' | '^' => self.handle_operator(c)?,
                 '(' => self.handle_left_parenthesis()?, // struct has a counter btw
                 ')' => self.handle_right_parenthesis()?,
                 '.' => self.handle_decimal_point()?,
@@ -62,14 +66,14 @@ impl<'a> Lexer<'a> {
         self.push_number()?;
 
         if is_operator(self.tokens.last()) {
-            // if the end char is an operator, ask the caller "wtf is this"
+            // if the last token is an operator, ask the caller "wtf is this"
             return Err(LexerError::UnexpectedEndOfInput);
         }
 
         Ok(self.tokens)
     }
 
-    /// A wrapper for pushing the number into the `Token` storage
+    /// A wrapper for pushing the number into the [`Token`] storage
     fn push_number(&mut self) -> Result<(), LexerError> {
         if !self.number.is_empty() {
             if is_operand(self.tokens.last()) {
@@ -115,9 +119,11 @@ impl<'a> Lexer<'a> {
             '-' => Token::Minus,
             '*' => Token::Multiply,
             '/' => Token::Divide,
+            '%' => Token::Modulo,
+            '^' => Token::Exponent,
             // SAFETY: The match operation in [`Lexer::tokenize`]
             // guarantees that this block of code is executed when
-            // ['+', '-', '*', '/'] has appeared
+            // ['+', '-', '*', '/', '%', '^'] has appeared
             _ => unreachable!(),
         });
 
@@ -132,7 +138,13 @@ impl<'a> Lexer<'a> {
         if let Some(last) = self.tokens.last()
             && !matches!(
                 last,
-                Token::Plus | Token::Minus | Token::Divide | Token::Multiply | Token::LeftParen
+                Token::Plus
+                    | Token::Minus
+                    | Token::Divide
+                    | Token::Multiply
+                    | Token::Exponent
+                    | Token::Modulo
+                    | Token::LeftParen
             )
         {
             return Err(LexerError::MissingOperator);
@@ -301,7 +313,14 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, LexerError> {
 fn is_operator(token: Option<&Token>) -> bool {
     matches!(
         token,
-        Some(Token::Plus | Token::Minus | Token::Multiply | Token::Divide)
+        Some(
+            Token::Plus
+                | Token::Minus
+                | Token::Multiply
+                | Token::Divide
+                | Token::Modulo
+                | Token::Exponent
+        )
     )
 }
 
@@ -326,19 +345,19 @@ impl std::fmt::Display for LexerError {
     }
 }
 
-// This is a error type, so we should implement [`std::error::Error`] for it
+/// This is a error type, so we should implement [`std::error::Error`] for it
 impl std::error::Error for LexerError {}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // Helper: expect successful tokenization.
+    /// Helper: expect successful tokenization.
     fn tokens(input: &str) -> Vec<Token> {
         Result::unwrap(tokenize(input))
     }
 
-    // Helper: expect tokenization to fail.
+    /// Helper: expect tokenization to fail.
     fn rejects(input: &str) {
         assert!(
             tokenize(input).is_err(),
@@ -763,6 +782,36 @@ mod tests {
                 Token::Number(i64::MAX),
                 Token::Plus,
                 Token::FloatingPoint(0.5),
+            ]
+        );
+    }
+
+    #[test]
+    fn exponent_operator() {
+        assert_eq!(
+            tokens("2^3"),
+            vec![Token::Number(2), Token::Exponent, Token::Number(3),]
+        );
+    }
+
+    #[test]
+    fn modulo_operator() {
+        assert_eq!(
+            tokens("10%3"),
+            vec![Token::Number(10), Token::Modulo, Token::Number(3),]
+        );
+    }
+
+    #[test]
+    fn combined_new_operators() {
+        assert_eq!(
+            tokens("2^3%5"),
+            vec![
+                Token::Number(2),
+                Token::Exponent,
+                Token::Number(3),
+                Token::Modulo,
+                Token::Number(5),
             ]
         );
     }

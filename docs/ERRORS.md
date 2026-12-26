@@ -46,6 +46,6 @@ The public API (`calculate`) returns:
 Result<Value, CalculateError>
 ```
 
-The successful value is an `f64`. The error is a `CalculateError`.
+The successful value is an `Value::Integer` or `Value::Float` containing the number. The error is a `CalculateError`.
 
 For the current implementation and exact error details, consult the source definition of `CalculateError`.

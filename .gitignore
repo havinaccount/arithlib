@@ -4,4 +4,4 @@ release/
 rls/
 *.o
 .vscode/
-src/main.rs
+main.rs

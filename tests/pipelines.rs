@@ -1,4 +1,4 @@
-use arithlib::{CalculateError, EvaluationError, LexerError, Value, calculate};
+use arithlib::{CalculateError, EvaluationError, LexerError, ParserError, Value, calculate};
 
 #[test]
 fn basic_addition() {
@@ -191,7 +191,10 @@ fn float_parentheses() {
 
 #[test]
 fn multiple_decimal_points_are_an_error() {
-    assert!(calculate("1.2.3").is_err());
+    assert!(matches!(
+        calculate("1.2.3"),
+        Err(CalculateError::Lexer(LexerError::InvalidCharacter('.')))
+    ));
 }
 
 #[test]
@@ -254,6 +257,205 @@ fn unary_operator_with_parentheses() {
 fn integer_overflow_is_an_error() {
     assert!(matches!(
         calculate("9223372036854775807 + 1"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+// EXPONENTIATION
+
+#[test]
+fn integer_exponentiation() {
+    assert_eq!(calculate("2 ^ 10").unwrap(), Value::Integer(1024));
+}
+
+#[test]
+fn exponentiation_with_zero_exponent() {
+    assert_eq!(calculate("5 ^ 0").unwrap(), Value::Integer(1));
+}
+
+#[test]
+fn zero_to_zero() {
+    assert_eq!(calculate("0 ^ 0").unwrap(), Value::Integer(1));
+}
+
+#[test]
+fn exponentiation_with_negative_exponent() {
+    assert_eq!(calculate("2 ^ -3").unwrap(), Value::Float(0.125));
+}
+
+#[test]
+fn negative_base_odd_exponent() {
+    assert_eq!(calculate("(-2) ^ 3").unwrap(), Value::Integer(-8));
+}
+
+#[test]
+fn negative_base_even_exponent() {
+    assert_eq!(calculate("(-2) ^ 4").unwrap(), Value::Integer(16));
+}
+
+#[test]
+fn floating_point_exponentiation() {
+    assert_eq!(calculate("2.5 ^ 2").unwrap(), Value::Float(6.25));
+}
+
+#[test]
+fn mixed_exponentiation() {
+    assert_eq!(
+        calculate("2 ^ 2.5").unwrap(),
+        Value::Float(5.656_854_249_492_381)
+    );
+}
+
+#[test]
+fn exponentiation_overflow() {
+    assert!(matches!(
+        calculate("2 ^ 63"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+#[test]
+fn floating_point_exponentiation_overflow() {
+    assert!(matches!(
+        calculate("10.0 ^ 10000.0"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+#[test]
+fn exponentiation_right_associativity() {
+    assert_eq!(calculate("2 ^ 3 ^ 2").unwrap(), Value::Integer(512));
+}
+
+#[test]
+fn exponentiation_precedence_over_multiplication() {
+    assert_eq!(calculate("2 * 3 ^ 2").unwrap(), Value::Integer(18));
+}
+
+#[test]
+fn exponentiation_precedence_over_unary_negation() {
+    assert_eq!(calculate("-2 ^ 2").unwrap(), Value::Integer(-4));
+}
+
+#[test]
+fn parentheses_override_exponentiation_precedence() {
+    assert_eq!(calculate("(-2) ^ 2").unwrap(), Value::Integer(4));
+}
+
+#[test]
+fn chained_negative_exponents() {
+    assert_eq!(calculate("2 ^ -2 ^ 2").unwrap(), Value::Float(0.0625));
+}
+
+// MODULO
+
+#[test]
+fn integer_modulo() {
+    assert_eq!(calculate("10 % 3").unwrap(), Value::Integer(1));
+}
+
+#[test]
+fn modulo_with_zero_remainder() {
+    assert_eq!(calculate("10 % 5").unwrap(), Value::Integer(0));
+}
+
+#[test]
+fn negative_integer_modulo() {
+    assert_eq!(calculate("-7 % 3").unwrap(), Value::Integer(-1));
+}
+
+#[test]
+fn floating_point_modulo() {
+    assert_eq!(calculate("7.5 % 2.0").unwrap(), Value::Float(1.5));
+}
+
+#[test]
+fn mixed_modulo() {
+    assert_eq!(calculate("7 % 2.5").unwrap(), Value::Float(2.0));
+}
+
+#[test]
+fn modulo_by_zero_is_an_error() {
+    assert!(matches!(
+        calculate("10 % 0"),
+        Err(CalculateError::Evaluation(EvaluationError::DivisionByZero))
+    ));
+}
+
+#[test]
+fn floating_point_modulo_by_zero_is_an_error() {
+    assert!(matches!(
+        calculate("10.0 % 0.0"),
+        Err(CalculateError::Evaluation(EvaluationError::DivisionByZero))
+    ));
+}
+
+#[test]
+fn modulo_overflow() {
+    assert!(matches!(
+        calculate("(-9223372036854775807 - 1) % -1"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+#[test]
+fn modulo_shares_multiplication_precedence() {
+    assert_eq!(calculate("10 + 8 % 3").unwrap(), Value::Integer(12));
+}
+
+#[test]
+fn modulo_and_multiplication_associativity() {
+    assert_eq!(calculate("20 % 6 * 2").unwrap(), Value::Integer(4));
+}
+
+#[test]
+fn modulo_and_division_associativity() {
+    assert_eq!(calculate("20 / 5 % 3").unwrap(), Value::Float(1.0));
+}
+
+#[test]
+fn unexpected_token_is_a_lexer_error() {
+    assert!(matches!(calculate("1 2"), Err(CalculateError::Lexer(_))));
+}
+
+#[test]
+fn empty_expression_is_an_error() {
+    assert!(matches!(
+        calculate(""),
+        Err(CalculateError::Parser(ParserError::UnexpectedEnd))
+    ));
+}
+
+#[test]
+fn unexpected_closing_parenthesis_is_an_error() {
+    assert!(matches!(
+        calculate("1 + 2)"),
+        Err(CalculateError::Lexer(
+            LexerError::UnexpectedClosingParenthesis
+        ))
+    ));
+}
+
+#[test]
+fn integer_subtraction_underflow_is_an_error() {
+    assert!(matches!(
+        calculate("(-9223372036854775807 - 1) - 1"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+#[test]
+fn integer_multiplication_overflow_is_an_error() {
+    assert!(matches!(
+        calculate("3037000500 * 3037000500"),
+        Err(CalculateError::Evaluation(EvaluationError::Overflow))
+    ));
+}
+
+#[test]
+fn integer_negation_overflow_is_an_error() {
+    assert!(matches!(
+        calculate("-(-9223372036854775807 - 1)"),
         Err(CalculateError::Evaluation(EvaluationError::Overflow))
     ));
 }

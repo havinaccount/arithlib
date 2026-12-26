@@ -4,9 +4,9 @@ use crate::token::Token;
 
 /// A binary arithmetic operator.
 ///
-/// `BinaryOp` is what [`Expr::Binary`] holds in its `op` field. Unlike
+/// [`BinaryOp`] is what [`Expr::Binary`] holds in its `op` field. Unlike
 /// [`Token`](crate::Token), which also represents numbers and parentheses,
-/// a `BinaryOp` value can only ever be one of the four arithmetic operators —
+/// a [`BinaryOp`] value can only ever be one of the six arithmetic operators —
 /// so an AST built with this type cannot contain an invalid operator.
 ///
 /// # Examples
@@ -37,6 +37,16 @@ pub enum BinaryOp {
     /// reported as [`EvaluationError::DivisionByZero`](crate::EvaluationError::DivisionByZero)
     /// rather than panicking.
     Div,
+
+    /// Remainder (`%`).
+    ///
+    /// Taking the remainder as integer truncates toward zero, and division by zero is
+    /// reported as [`EvaluationError::DivisionByZero`](crate::EvaluationError::DivisionByZero)
+    /// rather than panicking.
+    Mod,
+
+    /// Exponentiation (`^`);
+    Exp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,7 +100,7 @@ pub enum ParserError {
     UnexpectedToken(Token),
 }
 
-// `pub(crate)` since it's only used in this file and calculate
+// `pub(crate)` since it's only used in this file and [`crate::calculate::calculate`]
 pub(crate) struct Parser {
     tokens: Vec<Token>,
     position: usize,
@@ -103,10 +113,19 @@ impl BinaryOp {
             Token::Minus => Some(BinaryOp::Sub),
             Token::Multiply => Some(BinaryOp::Mul),
             Token::Divide => Some(BinaryOp::Div),
+            Token::Modulo => Some(BinaryOp::Mod),
+            Token::Exponent => Some(BinaryOp::Exp),
             _ => None,
         }
     }
 }
+
+// parse_expression()
+//     └── parse_term()
+//           └── parse_unary()
+//                 └── parse_power()
+//                       └── parse_factor()
+// Note the fucking precedence
 
 impl Parser {
     pub(crate) fn new(tokens: Vec<Token>) -> Self {
@@ -167,7 +186,7 @@ impl Parser {
                 })
             }
 
-            _ => self.parse_factor(),
+            _ => self.parse_power(),
         }
     }
 
@@ -191,8 +210,8 @@ impl Parser {
         let mut left = self.parse_unary()?;
 
         while let Some(op) = self.peek().and_then(BinaryOp::from_token) {
-            // only Mul/Div belong at the term level
-            if !matches!(op, BinaryOp::Mul | BinaryOp::Div) {
+            // only [`BinaryOp::Mul`]/[`BinaryOp::Div`] and [`BinaryOp::Mod`] belong at the term level
+            if !matches!(op, BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod) {
                 break;
             }
             self.advance();
@@ -205,6 +224,24 @@ impl Parser {
         }
 
         Ok(left)
+    }
+
+    fn parse_power(&mut self) -> Result<Expr, ParserError> {
+        let left = self.parse_factor()?;
+
+        if matches!(self.peek(), Some(Token::Exponent)) {
+            self.advance();
+
+            let right = self.parse_unary()?;
+
+            Ok(Expr::Binary {
+                left: Box::new(left),
+                operator: BinaryOp::Exp,
+                right: Box::new(right),
+            })
+        } else {
+            Ok(left)
+        }
     }
 }
 
@@ -251,7 +288,7 @@ pub fn parse(tokens: Vec<Token>) -> Result<Expr, ParserError> {
 
     if parser.position != parser.tokens.len() {
         let peeked = match parser.peek() {
-            Some(tok) => tok.clone(),
+            Some(tok) => tok.clone(), // I'm accepting the god mighty power of cloning
             None => return Err(ParserError::UnexpectedEnd),
         };
 

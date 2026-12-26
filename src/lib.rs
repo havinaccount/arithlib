@@ -26,7 +26,7 @@
 //! - [Contributing](https://github.com/havinaccount/arithlib/blob/main/CONTRIBUTING.md): building, testing, and checking changes.
 mod calculate;
 #[allow(missing_docs)]
-pub mod docs;
+pub mod docs; // I need my grandma to access the docs
 mod evaluator;
 mod parser;
 mod token;
